@@ -37,8 +37,10 @@ Everything rests on these. If one fails, the rest can be undone.
   Netwatch were not installed, except that Tailscale stays connected so a parent can end it.
   Give it an end time when you can, so it doesn't stay on by mistake.
 - **Updates run code from the repository as SYSTEM** on the child's computer. Whoever can push to
-  `main` controls every installed Netwatch. Keep the repository private, protect `main`, and give
-  the update token read access to that one repository and nothing else. A version that doesn't
+  `main` controls every installed Netwatch, so `main` must be protected. If you would rather
+  decide when your computer takes a change, point `update.repo` at your own fork, or turn updates
+  off (`update.enabled: false`, or setup's `-NoAutoUpdate`). A token, needed only for a private
+  fork, should read that one repository and nothing else. A version that doesn't
   load is rejected, but a version that loads and is wrong is not caught. The version it replaced
   is kept in `state/update/previous`.
 

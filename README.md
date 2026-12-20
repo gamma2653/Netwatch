@@ -1,11 +1,16 @@
 # Netwatch
 
-Netwatch locks down and manages a child's account on a Windows computer, at a **level** a parent
-chooses, and lets the parent change it from their phone or laptop over **Tailscale**. It is in the
-style of HERA: one PowerShell 7 entry script, its parts in `lib/`, state in plain JSON files, Pester
-tests, and scheduled tasks that run it.
+Parental controls for a Windows computer that you run yourself. Netwatch locks down a child's
+account at a **level** a parent chooses: hours, a daily allowance, blocked programs and sites,
+SafeSearch, family DNS, and locked system tools. The parent changes it from their phone or laptop
+over **[Tailscale](https://tailscale.com)**, with no cloud service, account or password involved.
 
-What it does and does not stop, and why, is in [POLICY.md](POLICY.md). Read that before relying on it.
+It is one PowerShell 7 script with its parts in `lib/`, state in plain JSON files, Pester tests,
+and two scheduled tasks that run it as SYSTEM.
+
+> **Status: early.** The tests pass, with every call that would change the system mocked, but it has
+> not yet been tried end to end on a real child's computer. What it does and does not stop, and
+> why, is in [POLICY.md](POLICY.md). Read that before relying on it.
 
 ## How it works
 
@@ -36,9 +41,9 @@ What it does and does not stop, and why, is in [POLICY.md](POLICY.md). Read that
   end idle mode remotely.
 - **Updates itself**: every 15 minutes the tick asks GitHub whether `main` has moved. A new
   version is downloaded, loaded once in a separate process with this computer's config, and put
-  in place only if it loads. One that doesn't is never tried again (as HERA does). The repo is
-  private, so it reads it with a fine-grained token that can only read its contents. No git is
-  needed on the child's computer.
+  in place only if it loads. One that doesn't is never tried again. No git and no token are
+  needed on the child's computer; to update from a private fork instead, give a fine-grained token
+  that can only read that repository's contents (`update.repo`, `update.token`).
 - **Your own levels** go in `levels.local/` in the install folder. A file there replaces the shipped
   level of the same name, and updates never touch it.
 - **Removes only what it set**: `state/applied.json` lists every value Netwatch wrote. Lowering
@@ -69,15 +74,16 @@ On the child's computer, get this repository (clone it, or download and unzip it
 4. finds the child's account (the only standard user, or asks which one), and if it is an
    administrator, offers to make it a standard user;
 5. lets you pick the parent devices from the tailnet's devices;
-6. checks it can read the repository for updates. When it is private and no `-UpdateToken` was
-   given, it asks for a fine-grained token (that repository only, Contents: Read-only);
+6. checks it can read the repository it updates from. Only for a private fork does it need a
+   token: then, when no `-UpdateToken` was given, it asks for a fine-grained one (that repository
+   only, Contents: Read-only);
 7. copies Netwatch to `C:\Program Files\Netwatch`, writes `config.local.json` there, registers the
    tasks (`scripts/install.ps1`) and starts them.
 
 It asks only for what it was not given and cannot work out. To have it ask nothing, give everything:
 
 ```powershell
-.\setup.ps1 -ChildAccount kid -ParentDevices parent-phone,laptop -AuthKey tskey-auth-... -UpdateToken github_pat_... [-DemoteChild] [-DefaultLevel tween] [-NoAutoUpdate]
+.\setup.ps1 -ChildAccount kid -ParentDevices parent-phone,laptop -AuthKey tskey-auth-... [-DemoteChild] [-DefaultLevel tween] [-NoAutoUpdate]
 .\setup.ps1 -DryRun                    # what it would do; changes nothing
 ```
 

@@ -6,7 +6,7 @@ Roughly in order of how much each would help.
 - [ ] **Try it on a real machine** with a real standard account: install, every level, sign-out,
       the control page from a phone, uninstall. So far only the tests have run, with every system
       call mocked.
-- [ ] **Push notifications to the parent** (as HERA does through ntfy): the child signed out, a
+- [ ] **Push notifications to the parent** (for example through a self-hosted ntfy server): the child signed out, a
       blocked program was stopped, the tick has not run for N minutes.
 - [ ] **Requests from the child**: a "ask for more time" button or command that pushes to the
       parent, who answers with a button.

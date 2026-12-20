@@ -3,10 +3,11 @@
 # then put it in place. A version that does not load is rejected and never tried again; the next
 # commit is.
 #
-# The install folder is not a git clone and the repository is private, so the code comes from
-# GitHub's API as a zip, with a fine-grained token that can only read the repository's contents
-# (setup.ps1 asks for it). No git is needed on the child's computer. The token lives in
-# config.local.json, which only Administrators and SYSTEM can read.
+# The install folder is not a git clone, so the code comes from GitHub's API as a zip, and no git
+# is needed on the child's computer. A public repository needs no token; a private fork needs a
+# fine-grained one that can only read its contents (setup.ps1 asks for it then). The token lives
+# in config.local.json, which only Administrators and SYSTEM can read. Unauthenticated, GitHub
+# allows 60 calls an hour, and a check every 15 minutes uses 4.
 #
 # config.local.json:
 #   "update": { "enabled": true, "repo": "gamma2653/Netwatch", "branch": "main", "token": "", "everyMinutes": 15 }

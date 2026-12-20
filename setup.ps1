@@ -250,7 +250,7 @@ elseif ($update.enabled) {
     $head = Test-SetupRepoAccess $update.repo $update.branch $update.token
     if (-not $head -and $update.token) { Stop-Setup "the update token cannot read $($update.repo). It needs read access to the repository's Contents." }
     if (-not $head) {
-        Write-Host "Netwatch updates itself from $($update.repo), which is private. Make a fine-grained token at"
+        Write-Host "Netwatch updates itself from $($update.repo), which cannot be read without a token (a private fork?). Make a fine-grained token at"
         Write-Host '  https://github.com/settings/personal-access-tokens/new'
         Write-Host 'with access to that repository only, and Contents: Read-only. Nothing else.'
         $t = Read-SetupChoice 'Paste the token, or type skip to set up without auto-update' "$($update.repo) cannot be read without a token: pass -UpdateToken, or -NoAutoUpdate"
