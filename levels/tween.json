@@ -1,0 +1,9 @@
+{
+  "description": "About 10 to 12: longer days, games allowed, system tools still locked.",
+  "hours": { "weekday": ["07:00-08:00", "15:00-20:30"], "weekend": ["08:00-21:00"] },
+  "dailyMinutes": { "weekday": 120, "weekend": 180 },
+  "policies": ["no-task-manager", "no-command-prompt", "no-powershell", "no-control-panel", "no-run-dialog", "no-removable-storage", "safe-search", "youtube-moderate"],
+  "blockApps": ["tor.exe", "firefox.exe", "opera.exe", "brave.exe"],
+  "blockSites": ["tiktok.com", "omegle.com", "4chan.org"],
+  "dns": "family"
+}

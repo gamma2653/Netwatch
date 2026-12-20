@@ -1,0 +1,8 @@
+{
+  "description": "Homework time: no time limit, but games, video and chat are stopped.",
+  "hours": { "all": ["06:30-22:00"] },
+  "policies": ["no-task-manager", "no-command-prompt", "no-powershell", "no-control-panel", "no-run-dialog", "safe-search", "youtube-strict"],
+  "blockApps": ["discord.exe", "steam.exe", "epicgameslauncher.exe", "battle.net.exe", "minecraftlauncher.exe", "robloxplayerbeta.exe", "spotify.exe", "tor.exe", "firefox.exe", "opera.exe", "brave.exe"],
+  "blockSites": ["youtube.com", "m.youtube.com", "reddit.com", "tiktok.com", "twitch.tv", "discord.com", "instagram.com", "netflix.com", "roblox.com"],
+  "dns": "family"
+}

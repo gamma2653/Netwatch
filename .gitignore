@@ -1,0 +1,25 @@
+# Private, machine-local configuration (and its backups)
+config.local.json
+config.local.json.*
+
+# Runtime output
+state/
+logs/
+*.log
+*.tmp
+
+# Secrets and credentials: never commit
+.env
+.env.*
+*.pem
+*.key
+
+# Claude Code local state
+.claude/
+
+# OS / editor
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/

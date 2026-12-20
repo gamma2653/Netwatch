@@ -1,0 +1,7 @@
+{
+  "description": "No computer at all: signed out on sight. Also what Netwatch falls back to when a level cannot be read.",
+  "hours": { "all": [] },
+  "dailyMinutes": 0,
+  "policies": ["no-task-manager", "no-command-prompt", "no-powershell", "no-control-panel", "no-run-dialog", "no-removable-storage", "safe-search", "youtube-strict"],
+  "dns": "family"
+}

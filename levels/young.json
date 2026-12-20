@@ -1,0 +1,9 @@
+{
+  "description": "About 6 to 9: short sessions in the day, everything locked, family-safe web.",
+  "hours": { "weekday": ["07:00-08:00", "15:00-19:00"], "weekend": ["08:00-19:30"] },
+  "dailyMinutes": { "weekday": 60, "weekend": 120 },
+  "policies": ["no-task-manager", "no-command-prompt", "no-powershell", "no-control-panel", "no-run-dialog", "no-removable-storage", "safe-search", "youtube-strict"],
+  "blockApps": ["discord.exe", "steam.exe", "epicgameslauncher.exe", "tor.exe", "firefox.exe", "opera.exe", "brave.exe"],
+  "blockSites": ["reddit.com", "tiktok.com", "twitch.tv", "discord.com", "omegle.com", "4chan.org"],
+  "dns": "family"
+}

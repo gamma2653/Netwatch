@@ -1,0 +1,9 @@
+{
+  "description": "About 13 to 17: hours and a generous allowance, tools open, SafeSearch kept.",
+  "hours": { "weekday": ["06:30-22:00"], "weekend": ["07:00-23:00"] },
+  "dailyMinutes": { "weekday": 240, "weekend": 360 },
+  "policies": ["safe-search", "youtube-moderate"],
+  "blockApps": ["tor.exe"],
+  "blockSites": ["omegle.com", "4chan.org"],
+  "dns": "family"
+}

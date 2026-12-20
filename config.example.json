@@ -1,0 +1,11 @@
+{
+  "child": { "account": "kid" },
+  "defaultLevel": "young",
+  "baseline": ["no-registry-editor", "no-private-browsing", "no-browser-guest", "browser-doh-off", "tailscale-unattended"],
+  "warnMinutes": [5, 1],
+  "server": { "address": "100.x.y.z", "port": 2590 },
+  "parents": {
+    "devices": ["parent-phone"],
+    "logins": ["parent@example.com"]
+  }
+}
