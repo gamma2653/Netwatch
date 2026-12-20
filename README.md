@@ -48,15 +48,31 @@ Recommended tailnet setup:
 
 ## Setting it up
 
-On the child's computer, from an **elevated** PowerShell 7:
+On the child's computer, get this repository (clone it, or download and unzip it), then
+**double-click `setup.cmd`**. It works on a new computer with nothing installed:
 
-1. Make sure the child's account is a **standard user**. Netwatch refuses an administrator.
-2. Install Tailscale, join with the tagged key, and note its address (`tailscale ip -4`).
-3. Put this folder somewhere fixed (for example `C:\Netwatch`) and copy `config.example.json` to
-   `config.local.json`. Fill in `child.account`, `server.address` and `parents`.
-4. `./scripts/install.ps1 -DryRun`, then `./scripts/install.ps1`.
+1. asks Windows to run as administrator;
+2. installs PowerShell 7 and Tailscale with winget, if they are missing;
+3. joins the tailnet, unattended, with `-AuthKey` (best: a key tagged `tag:netwatch`) or a browser sign-in;
+4. finds the child's account (the only standard user, or asks which one), and if it is an
+   administrator, offers to make it a standard user;
+5. lets you pick the parent devices from the tailnet's devices;
+6. copies Netwatch to `C:\Program Files\Netwatch`, writes `config.local.json` there, registers the
+   tasks (`scripts/install.ps1`) and starts them.
 
-`./scripts/install.ps1 -Uninstall` takes it all away again.
+It asks only for what it was not given and cannot work out. To have it ask nothing, give everything:
+
+```powershell
+.\setup.ps1 -ChildAccount kid -ParentDevices parent-phone,laptop -AuthKey tskey-auth-... [-DemoteChild] [-DefaultLevel tween]
+.\setup.ps1 -DryRun                    # what it would do; changes nothing
+```
+
+With `-NonInteractive`, or when nobody can answer, it stops and names the parameter to pass instead
+of asking. Run setup again to update the code: the config, the state and any level file you
+changed in the install folder are kept.
+
+To take it all away, including every policy Netwatch set:
+`& "$env:ProgramFiles\PowerShell\7\pwsh.exe" -File "$env:ProgramFiles\Netwatch\scripts\install.ps1" -Uninstall`
 
 ## Commands
 
@@ -88,6 +104,7 @@ by Administrators and SYSTEM only.
 | `lib/Tailnet.ps1` | who may use the control page |
 | `lib/WebApp.ps1` | the control page server |
 | `levels/` | the level files |
+| `setup.cmd`, `setup.ps1` | from nothing to running: dependencies, tailnet, config, install |
 | `scripts/install.ps1` | tasks, folder permissions, firewall rule |
 | `scripts/test.ps1` | the tests |
 | `state/`, `logs/` | runtime, not committed |
