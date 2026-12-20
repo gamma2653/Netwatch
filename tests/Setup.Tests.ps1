@@ -6,6 +6,13 @@ BeforeAll {
     $ErrorActionPreference = 'Continue'
 }
 
+Describe 'What setup copies' {
+    It 'is what an update replaces (lib/Update.ps1)' {
+        . (Join-Path (Split-Path $PSScriptRoot -Parent) 'lib\Update.ps1')
+        $Shipped | Should -Be $NetwatchShipped
+    }
+}
+
 Describe 'Split-SetupList' {
     It 'reads "a,b" as -File passes it, and separate values' {
         Split-SetupList @('phone, laptop') | Should -Be @('phone', 'laptop')

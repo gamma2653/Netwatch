@@ -2,6 +2,7 @@
 
 Roughly in order of how much each would help.
 
+- [ ] **Push the update's outcome** to the parent (updated, rejected, failing to check).
 - [ ] **Try it on a real machine** with a real standard account: install, every level, sign-out,
       the control page from a phone, uninstall. So far only the tests have run, with every system
       call mocked.
@@ -22,4 +23,3 @@ Roughly in order of how much each would help.
 - [ ] **Per-level schedules**: switch levels by time on their own (homework on weekdays 15:30-17:00).
 - [ ] **Usage history**: keep each day's minutes and blocked attempts, and show a week on the page.
 - [ ] **Log rotation** for `logs/` and `state/audit.jsonl`.
-- [ ] **Self-update** from the repository, as HERA's tick does.

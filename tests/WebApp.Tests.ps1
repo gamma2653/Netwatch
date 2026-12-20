@@ -57,6 +57,14 @@ Describe 'Invoke-NetwatchRequest' {
         $null = Invoke-NetwatchRequest (New-TestPost "do=extend&minutes=30&token=$NetwatchFormToken") 'parent-phone' $config
         (Get-NetwatchUsage).bonus | Should -Be 30
     }
+    It 'switches idle mode on for a while, and off' {
+        $null = Invoke-NetwatchRequest (New-TestPost "do=idle&until=2h&token=$NetwatchFormToken") 'parent-phone' $config
+        (Get-NetwatchIdle).by | Should -Be 'parent-phone'
+        (Invoke-NetwatchRequest @{ method = 'GET'; path = '/'; headers = @{} } 'parent-phone' $config).body | Should -Match 'Resume now'
+        $null = Invoke-NetwatchRequest (New-TestPost "do=resume&token=$NetwatchFormToken") 'parent-phone' $config
+        Get-NetwatchIdle | Should -BeNullOrEmpty
+        (Invoke-NetwatchRequest @{ method = 'GET'; path = '/'; headers = @{} } 'parent-phone' $config).body | Should -Match 'lift every restriction'
+    }
     It 'signs the child out' {
         $null = Invoke-NetwatchRequest (New-TestPost "do=signout&token=$NetwatchFormToken") 'parent-phone' $config
         Should -Invoke Invoke-NetwatchSignOut -Times 1 -ParameterFilter { $SessionId -eq 4 }

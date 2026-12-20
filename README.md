@@ -29,6 +29,18 @@ What it does and does not stop, and why, is in [POLICY.md](POLICY.md). Read that
   settings Netwatch relies on stay in place (`baseline` in the config).
 - **Fails closed**: a missing or broken level means `lockdown`, never no limits. A state file
   that cannot be read means "no parent choice", so the default level applies.
+- **Idle mode** lifts every restriction, the baseline included, while keeping the control page
+  reachable: no policies, no blocked sites or programs, no time counted, no sign-outs. Switch it
+  on and off from the control page or with `idle` / `resume`, for a while or until resumed. The
+  level comes back as it was. Only the setting that keeps Tailscale connected stays, so you can
+  end idle mode remotely.
+- **Updates itself**: every 15 minutes the tick asks GitHub whether `main` has moved. A new
+  version is downloaded, loaded once in a separate process with this computer's config, and put
+  in place only if it loads. One that doesn't is never tried again (as HERA does). The repo is
+  private, so it reads it with a fine-grained token that can only read its contents. No git is
+  needed on the child's computer.
+- **Your own levels** go in `levels.local/` in the install folder. A file there replaces the shipped
+  level of the same name, and updates never touch it.
 - **Removes only what it set**: `state/applied.json` lists every value Netwatch wrote. Lowering
   a level or uninstalling takes away exactly those values.
 
@@ -57,19 +69,21 @@ On the child's computer, get this repository (clone it, or download and unzip it
 4. finds the child's account (the only standard user, or asks which one), and if it is an
    administrator, offers to make it a standard user;
 5. lets you pick the parent devices from the tailnet's devices;
-6. copies Netwatch to `C:\Program Files\Netwatch`, writes `config.local.json` there, registers the
+6. checks it can read the repository for updates. When it is private and no `-UpdateToken` was
+   given, it asks for a fine-grained token (that repository only, Contents: Read-only);
+7. copies Netwatch to `C:\Program Files\Netwatch`, writes `config.local.json` there, registers the
    tasks (`scripts/install.ps1`) and starts them.
 
 It asks only for what it was not given and cannot work out. To have it ask nothing, give everything:
 
 ```powershell
-.\setup.ps1 -ChildAccount kid -ParentDevices parent-phone,laptop -AuthKey tskey-auth-... [-DemoteChild] [-DefaultLevel tween]
+.\setup.ps1 -ChildAccount kid -ParentDevices parent-phone,laptop -AuthKey tskey-auth-... -UpdateToken github_pat_... [-DemoteChild] [-DefaultLevel tween] [-NoAutoUpdate]
 .\setup.ps1 -DryRun                    # what it would do; changes nothing
 ```
 
 With `-NonInteractive`, or when nobody can answer, it stops and names the parameter to pass instead
-of asking. Run setup again to update the code: the config, the state and any level file you
-changed in the install folder are kept.
+of asking. Updates come on their own after that. Run setup again only to change what it asks about.
+The config, the state and `levels.local/` are kept.
 
 To take it all away, including every policy Netwatch set:
 `& "$env:ProgramFiles\PowerShell\7\pwsh.exe" -File "$env:ProgramFiles\Netwatch\scripts\install.ps1" -Uninstall`
@@ -85,6 +99,9 @@ To take it all away, including every policy Netwatch set:
 ./netwatch.ps1 level default          # back to the default level
 ./netwatch.ps1 extend 30              # 30 more minutes today, outside the hours too
 ./netwatch.ps1 signout                # sign the child out now
+./netwatch.ps1 idle 3h                # lift every restriction for 3 hours (no time: until resumed)
+./netwatch.ps1 resume                 # end idle mode
+./netwatch.ps1 update [-DryRun]       # update now instead of waiting for the tick
 ./netwatch.ps1 serve                  # the control page (the scheduler runs it at startup)
 ./netwatch.ps1 validate               # check the config and levels
 ```
@@ -100,6 +117,8 @@ by Administrators and SYSTEM only.
 | `lib/Levels.ps1` | levels, hours, a parent's choice and when it runs out |
 | `lib/Policy.ps1` | the policy catalog, and a level as a plan |
 | `lib/Enforce.ps1` | carrying a plan out: registry, hosts, DNS, sessions, programs |
+| `lib/Idle.ps1` | idle mode: every restriction lifted, until resumed or a time |
+| `lib/Update.ps1` | self-update from GitHub, loaded once before it is used |
 | `lib/Tick.ps1` | screen time, warnings, signing out, extensions, the state lock |
 | `lib/Tailnet.ps1` | who may use the control page |
 | `lib/WebApp.ps1` | the control page server |

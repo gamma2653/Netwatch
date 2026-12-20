@@ -9,10 +9,11 @@
 # A parent's "extend" gives minutes twice over: that many more minutes today, and leave to use
 # them outside the level's hours until they have passed.
 
-function Invoke-NetwatchLocked([scriptblock]$Do, [int]$TimeoutMs = 30000) {
+function Invoke-NetwatchLocked([scriptblock]$Do, [int]$TimeoutMs = 30000, [string]$Name = 'NetwatchState') {
     # Runs $Do holding the state lock, which the tick and the control page share: both read and
     # save state/usage.json, and without it a tick could save over a parent's extension.
-    $m = [System.Threading.Mutex]::new($false, 'Global\NetwatchState')
+    # Updates hold a lock of their own (lib/Update.ps1), so a slow download never holds up a tick.
+    $m = [System.Threading.Mutex]::new($false, "Global\$Name")
     $held = $false
     try {
         try { $held = $m.WaitOne($TimeoutMs) } catch [System.Threading.AbandonedMutexException] { $held = $true }
@@ -64,21 +65,24 @@ function Get-NetwatchMinutesLeft($Level, $Usage, [datetime]$Now = (Get-Date)) {
 function Invoke-NetwatchTick($Config, [datetime]$Now = (Get-Date), [switch]$DryRun) {
     $levels = Get-NetwatchLevels
     $level = Get-NetwatchActiveLevel $Config $levels $Now
-    $plan = New-NetwatchPlan $level $Config
+    # Idle mode (lib/Idle.ps1) lifts every restriction: the plan holds nothing but what keeps the
+    # control page reachable, and no time is counted, warned about or ended.
+    $idle = Get-NetwatchIdle $Now
+    $plan = $idle ? (New-NetwatchIdlePlan $Config) : (New-NetwatchPlan $level $Config)
     $changes = @()
     try { $changes = Invoke-NetwatchPlan $plan $Config -DryRun:$DryRun }
-    catch { Write-Log "Could not carry out the plan for '$($level.name)': $_" 'error' }
+    catch { Write-Log "Could not carry out the plan for '$($plan.level)': $_" 'error' }
     if (-not $DryRun) { foreach ($c in $changes) { Write-Log $c } }
 
     $usage = Get-NetwatchUsage $Now
     $session = Get-NetwatchChildSession $Config.child.account
     $minute = $Now.ToString('yyyy-MM-ddTHH:mm')
-    if ($session -and $session.state -eq 'Active' -and -not $session.locked -and $usage.counted -ne $minute) {
+    if (-not $idle -and $session -and $session.state -eq 'Active' -and -not $session.locked -and $usage.counted -ne $minute) {
         $usage.used++; $usage.counted = $minute
     }
-    $left = Get-NetwatchMinutesLeft $level $usage $Now
+    $left = $idle ? [int]::MaxValue : (Get-NetwatchMinutesLeft $level $usage $Now)
     $action = $null
-    if ($session) {
+    if ($session -and -not $idle) {
         if (-not $DryRun) {
             foreach ($s in Stop-NetwatchBlockedApps $session.id $plan.apps) { Write-Log "stopped $s, which level '$($level.name)' blocks" }
         }
@@ -104,10 +108,11 @@ function Invoke-NetwatchTick($Config, [datetime]$Now = (Get-Date), [switch]$DryR
         Save-NetwatchUsage $usage
         Save-NetwatchJson (Join-Path $script:StateDir 'status.json') ([ordered]@{
             at = $Now.ToString('o'); level = $level.name; used = $usage.used; bonus = $usage.bonus
+            idle = $idle ? ($idle.until ? $idle.until : 'until resumed') : $null
             left = ($left -eq [int]::MaxValue) ? $null : $left
             session = $session ? $session.state + ($session.locked ? ' (locked)' : '') : 'signed out'
             action = $action; changes = @($changes).Count
         })
     }
-    [pscustomobject]@{ level = $level.name; used = $usage.used; left = $left; session = $session; action = $action; changes = @($changes) }
+    [pscustomobject]@{ level = $level.name; idle = [bool]$idle; used = $usage.used; left = $left; session = $session; action = $action; changes = @($changes) }
 }

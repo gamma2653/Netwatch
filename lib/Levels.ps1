@@ -1,4 +1,5 @@
-# Levels: how much the child may do. Each is a file levels/<name>.json:
+# Levels: how much the child may do. Each is a file levels/<name>.json (or levels.local/<name>.json,
+# this computer's own, which takes the place of a shipped level of the same name):
 #
 #   {
 #     "description":  "one line for the control page",
@@ -21,10 +22,18 @@
 $NetwatchDayKeys = 'sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'
 $NetwatchFallbackLevel = 'lockdown'
 
+function Get-NetwatchLevelFiles([string]$Dir = $script:LevelsDir) {
+    # The level files: levels/, then levels.local/ beside it. A file in levels.local/ takes the
+    # place of the shipped level of the same name. levels/ is replaced by every update
+    # (lib/Update.ps1); levels.local/ is this computer's own and never touched.
+    $local = Join-Path (Split-Path $Dir -Parent) 'levels.local'
+    foreach ($d in $Dir, $local) { Get-ChildItem -LiteralPath $d -Filter *.json -ErrorAction SilentlyContinue | Sort-Object Name }
+}
+
 function Get-NetwatchLevels([string]$Dir = $script:LevelsDir) {
     # Every level by name. A file that is not JSON is left out (Test-NetwatchLevels reports it).
     $out = [ordered]@{}
-    foreach ($f in Get-ChildItem -LiteralPath $Dir -Filter *.json -ErrorAction SilentlyContinue | Sort-Object Name) {
+    foreach ($f in Get-NetwatchLevelFiles $Dir) {
         $l = Read-NetwatchJson $f.FullName
         if ($l -is [System.Collections.IDictionary]) { $l.name = $f.BaseName; $out[$f.BaseName] = $l }
     }
@@ -73,8 +82,8 @@ function Get-NetwatchDailyMinutes($Level, [datetime]$Now = (Get-Date)) {
 function Test-NetwatchLevels([System.Collections.IDictionary]$Levels, [string]$Dir = $script:LevelsDir) {
     # Every problem with the level files, as text. None: @().
     $problems = [System.Collections.Generic.List[string]]::new()
-    foreach ($f in Get-ChildItem -LiteralPath $Dir -Filter *.json -ErrorAction SilentlyContinue) {
-        if (-not $Levels.Contains($f.BaseName)) { $problems.Add("$($f.Name): not a JSON object") }
+    foreach ($f in Get-NetwatchLevelFiles $Dir) {
+        if (-not $Levels.Contains($f.BaseName) -or -not (Read-NetwatchJson $f.FullName)) { $problems.Add("$($f.Directory.Name)/$($f.Name): not a JSON object") }
     }
     if (-not $Levels.Contains($NetwatchFallbackLevel)) { $problems.Add("there is no '$NetwatchFallbackLevel' level, which is used when a level cannot be") }
     $known = @(Get-NetwatchPolicyNames)                                           # lib/Policy.ps1

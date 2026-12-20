@@ -12,6 +12,24 @@ Describe 'The shipped levels' {
     }
 }
 
+Describe 'levels.local' {
+    AfterEach { Remove-Item -LiteralPath (Join-Path $Root 'levels.local') -Recurse -Force -ErrorAction SilentlyContinue }
+    It 'takes the place of a shipped level of the same name, and adds new ones' {
+        $local = Join-Path $Root 'levels.local'; New-Item -ItemType Directory -Force $local | Out-Null
+        @{ description = 'ours'; dailyMinutes = 45 } | ConvertTo-Json | Set-Content (Join-Path $local 'young.json')
+        @{ description = 'weekend away' } | ConvertTo-Json | Set-Content (Join-Path $local 'trip.json')
+        $l = Get-NetwatchLevels
+        $l['young'].description | Should -Be 'ours'
+        $l.Contains('trip') | Should -BeTrue
+        $l.Contains('teen') | Should -BeTrue
+    }
+    It 'reports a broken local file' {
+        $local = Join-Path $Root 'levels.local'; New-Item -ItemType Directory -Force $local | Out-Null
+        Set-Content (Join-Path $local 'teen.json') '{ nope'
+        Test-NetwatchLevels (Get-NetwatchLevels) | Should -Contain 'levels.local/teen.json: not a JSON object'
+    }
+}
+
 Describe 'Get-NetwatchDayValue' {
     BeforeAll { $sat = [datetime]'2026-12-19 10:00'; $mon = [datetime]'2026-12-21 10:00' }
     It 'takes the day, then weekday or weekend, then all' {

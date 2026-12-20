@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
   Sets Netwatch up on the child's computer from nothing: installs what it needs, joins the tailnet,
-  writes the config and turns it on. Run it again to update the code; the config and state are kept.
+  writes the config and turns it on, auto-update included. Run it again only to change what it
+  asks about; the config and state are kept.
 
 .DESCRIPTION
   It asks only for what it cannot find out and was not given:
@@ -9,7 +10,9 @@
     - the parent devices, picked from the tailnet's devices, when neither -ParentDevices nor
       -ParentLogins is given;
     - a Tailscale sign-in, when the computer is not on a tailnet and no -AuthKey is given;
-    - whether to make the child's account a standard user, when it is an administrator.
+    - whether to make the child's account a standard user, when it is an administrator;
+    - a GitHub token for updates, when the repository cannot be read without one and no
+      -UpdateToken (or -NoAutoUpdate) is given.
   With everything given (or with -NonInteractive), it asks nothing, and stops with the parameter
   to pass when something is missing. The Windows elevation prompt is the one it cannot skip.
 
@@ -27,6 +30,8 @@ param(
     [string[]]$ParentDevices,
     [string[]]$ParentLogins,
     [string]$AuthKey,
+    [string]$UpdateToken,
+    [switch]$NoAutoUpdate,
     [string]$DefaultLevel,
     [int]$Port = 2590,
     [string]$InstallDir = (Join-Path $env:ProgramFiles 'Netwatch'),
@@ -38,7 +43,8 @@ $ErrorActionPreference = 'Stop'
 $Source = $PSScriptRoot
 $PwshExe = Join-Path $env:ProgramFiles 'PowerShell\7\pwsh.exe'
 $TailscaleExe = Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe'
-# What is copied to the install folder. Not the tests or the repository.
+# What is copied to the install folder. Not the tests or the repository. Keep in step with
+# $NetwatchShipped in lib/Update.ps1 (tests/Setup.Tests.ps1 checks).
 $Shipped = 'netwatch.ps1', 'lib', 'scripts', 'levels', 'config.example.json', 'README.md', 'POLICY.md'
 
 # --- Helpers, kept free of side effects where they can be (tests/Setup.Tests.ps1) ----------
@@ -101,6 +107,19 @@ function Resolve-SetupPicks([string]$Answer, $Peers) {
         else { Stop-Setup "'$pick' is not one of the devices listed." }
     }
     @($out | Select-Object -Unique)
+}
+
+function Test-SetupRepoAccess([string]$Repo, [string]$Branch, [string]$Token) {
+    # The commit $Branch of $Repo is on, when $Token (or no token) can read it; otherwise $null.
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $headers = @{ Accept = 'application/vnd.github.sha'; 'User-Agent' = 'netwatch-setup' }
+    if ($Token) { $headers.Authorization = "Bearer $Token" }
+    try { $content = (Invoke-WebRequest -Uri "https://api.github.com/repos/$Repo/commits/$Branch" -Headers $headers -UseBasicParsing -TimeoutSec 30).Content }
+    catch { return $null }
+    # The commit id comes as application/vnd.github.sha, which PowerShell does not take for text.
+    if ($content -is [byte[]]) { $content = [Text.Encoding]::UTF8.GetString($content) }
+    $sha = "$content".Trim()
+    if ($sha -match '^[0-9a-f]{40}$') { $sha } else { $null }
 }
 
 function Invoke-SetupStep([string]$What, [scriptblock]$Do) {
@@ -222,6 +241,36 @@ if (-not $ParentDevices -and -not $ParentLogins) {
     $ParentDevices = Resolve-SetupPicks (Read-SetupChoice 'Numbers or names, separated by commas' 'pass -ParentDevices or -ParentLogins') $peers
 }
 
+# Updates.
+$update = [ordered]@{ enabled = $true; repo = 'gamma2653/Netwatch'; branch = 'main'; token = ''; everyMinutes = 15 }
+if ($config -and $config.update) { foreach ($p in $config.update.PSObject.Properties) { $update[$p.Name] = $p.Value } }
+if ($UpdateToken) { $update.token = $UpdateToken }
+if ($NoAutoUpdate) { $update.enabled = $false; Write-Host 'Auto-update is off (-NoAutoUpdate).' }
+elseif ($update.enabled) {
+    $head = Test-SetupRepoAccess $update.repo $update.branch $update.token
+    if (-not $head -and $update.token) { Stop-Setup "the update token cannot read $($update.repo). It needs read access to the repository's Contents." }
+    if (-not $head) {
+        Write-Host "Netwatch updates itself from $($update.repo), which is private. Make a fine-grained token at"
+        Write-Host '  https://github.com/settings/personal-access-tokens/new'
+        Write-Host 'with access to that repository only, and Contents: Read-only. Nothing else.'
+        $t = Read-SetupChoice 'Paste the token, or type skip to set up without auto-update' "$($update.repo) cannot be read without a token: pass -UpdateToken, or -NoAutoUpdate"
+        if ($t -eq 'skip') { $update.enabled = $false }
+        else {
+            $head = Test-SetupRepoAccess $update.repo $update.branch $t.Trim()
+            if (-not $head) { Stop-Setup "that token cannot read $($update.repo)." }
+            $update.token = $t.Trim()
+        }
+    }
+    if ($update.enabled) { Write-Host "ok: updates come from $($update.repo)@$($update.branch), now at $($head.Substring(0, 7))" }
+}
+# The version being installed, when this folder is a clean clone, so the first update check
+# does not download what is already here.
+$installedSha = $null
+if ((Test-Path -LiteralPath (Join-Path $Source '.git')) -and (Get-Command git.exe -ErrorAction SilentlyContinue)) {
+    $dirty = & git.exe -C $Source status --porcelain 2>$null
+    if (-not $dirty) { $installedSha = "$(& git.exe -C $Source rev-parse HEAD 2>$null)".Trim() }
+}
+
 $address = $ts.self
 if (-not $address -and -not $DryRun) { Stop-Setup 'Tailscale has no address for this computer yet.' }
 $new = [ordered]@{
@@ -229,6 +278,7 @@ $new = [ordered]@{
     defaultLevel = $(if ($DefaultLevel) { $DefaultLevel } elseif ($config -and $config.defaultLevel) { $config.defaultLevel } else { 'young' })
     server       = @{ address = $address; port = $(if ($PSBoundParameters.ContainsKey('Port') -or -not $config) { $Port } else { $config.server.port }) }
     parents      = @{ devices = @($ParentDevices); logins = @($ParentLogins) }
+    update       = $update
 }
 if ($config) {
     # Keep the settings setup does not ask about (baseline, warnMinutes).
@@ -237,25 +287,35 @@ if ($config) {
 
 # --- 4. The files ----------------------------------------------------------------------------
 
-Invoke-SetupStep "copy Netwatch to $InstallDir (level files you changed there are kept)" {
+Invoke-SetupStep "copy Netwatch to $InstallDir (your own levels go in levels.local there, which is kept)" {
     New-Item -ItemType Directory -Force $InstallDir | Out-Null
     foreach ($item in $Shipped) {
         $from = Join-Path $Source $item
-        if ($item -eq 'levels') {
-            New-Item -ItemType Directory -Force (Join-Path $InstallDir 'levels') | Out-Null
-            foreach ($f in Get-ChildItem -LiteralPath $from -Filter *.json) {
-                $to = Join-Path $InstallDir "levels\$($f.Name)"
-                if (-not (Test-Path -LiteralPath $to)) { Copy-Item -LiteralPath $f.FullName $to }
-            }
-        } else { Copy-Item -LiteralPath $from -Destination $InstallDir -Recurse -Force }
+        $to = Join-Path $InstallDir $item
+        # A folder is replaced whole, so nothing the new version dropped stays behind.
+        if (Test-Path -LiteralPath $from -PathType Container) { Remove-Item -LiteralPath $to -Recurse -Force -ErrorAction SilentlyContinue }
+        Copy-Item -LiteralPath $from -Destination $InstallDir -Recurse -Force
     }
     # Downloaded files carry a mark that blocks them from running as scripts.
     Get-ChildItem -LiteralPath $InstallDir -Recurse -File | Unblock-File
 }
 Invoke-SetupStep "write $configFile" {
     Set-Content -LiteralPath $configFile -Value ($new | ConvertTo-Json -Depth 5) -Encoding UTF8
+    if ($installedSha) {
+        $stateDir = Join-Path $InstallDir 'state'
+        New-Item -ItemType Directory -Force $stateDir | Out-Null
+        $u = @{}
+        $uf = Join-Path $stateDir 'update.json'
+        if (Test-Path -LiteralPath $uf) { try { (Get-Content -LiteralPath $uf -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $u[$_.Name] = $_.Value } } catch { } }
+        $u.installed = $installedSha
+        Set-Content -LiteralPath $uf -Value ($u | ConvertTo-Json -Depth 4) -Encoding UTF8
+    }
 }
-if ($DryRun) { Write-Host "the config would be:`n$($new | ConvertTo-Json -Depth 5)" }
+if ($DryRun) {
+    $shown = $new | ConvertTo-Json -Depth 5 | ConvertFrom-Json
+    if ($shown.update.token) { $shown.update.token = '(set)' }
+    Write-Host "the config would be:`n$($shown | ConvertTo-Json -Depth 5)"
+}
 
 # --- 5. On -----------------------------------------------------------------------------------
 

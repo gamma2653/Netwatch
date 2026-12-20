@@ -1,6 +1,7 @@
 # The control page: `netwatch.ps1 serve`, run at startup as SYSTEM (scripts/install.ps1). It shows
 # the level, today's screen time and the recent changes, and has buttons to change the level (for
-# a while or until changed), give more time and sign the child out. Who may use it: lib/Tailnet.ps1.
+# a while or until changed), give more time, sign the child out, and switch idle mode (lib/Idle.ps1)
+# on and off. Who may use it: lib/Tailnet.ps1.
 #
 # A button posts a form to /do. A post must carry the form token, which is new with every start
 # of the server, and, when the browser names an Origin, come from this page. No scripts: plain
@@ -77,6 +78,14 @@ function Invoke-NetwatchAction($Form, [string]$Who, $Config, [datetime]$Now = (G
             Add-NetwatchExtension ([int]$Form.minutes) $Who $Now
             "$($Form.minutes) more minutes given."
         }
+        'idle' {
+            Set-NetwatchIdle (ConvertTo-NetwatchUntil $Form.until $Now) $Who $Now
+            'Idle: every restriction is lifted.'
+        }
+        'resume' {
+            Clear-NetwatchIdle $Who $Now
+            'Resumed: the level applies again.'
+        }
         'signout' {
             $s = Get-NetwatchChildSession $Config.child.account
             Add-NetwatchAudit $Who 'sign out' ($s ? "session $($s.id)" : 'nobody was signed in') $Now
@@ -97,6 +106,10 @@ function Get-NetwatchPage([string]$Who, $Config, [string]$Note = '') {
     $token = $script:NetwatchFormToken
     $form = { param($fields, $label) "<form method=post action=/do><input type=hidden name=token value=$token>$fields<button>$(& $h $label)</button></form>" }
     $left = ($null -eq $status.left) ? 'no limit' : "$($status.left) min"
+    $idle = Get-NetwatchIdle
+    $idleBlock = $idle `
+        ? "<p class=idle><b>Idle:</b> every restriction is lifted $(& $h ($idle.until ? 'until ' + ([datetime]$idle.until).ToString('ddd HH:mm') : 'until resumed')). $(& $form '<input type=hidden name=do value=resume>' 'Resume now')</p>" `
+        : "<p>$(& $form "<input type=hidden name=do value=idle><input name=until placeholder='until (blank: resume by hand)' size=22>" 'Idle: lift every restriction')</p>"
     $until = $choice ? ($choice.until ? ' until ' + ([datetime]$choice.until).ToString('ddd HH:mm') : ' until changed') : ' (default)'
 
     $levelRows = foreach ($l in $levels.Values) {
@@ -113,13 +126,14 @@ function Get-NetwatchPage([string]$Who, $Config, [string]$Note = '') {
 body{font:16px system-ui,sans-serif;margin:0 auto;max-width:40em;padding:1em;color:#222}
 table{border-collapse:collapse;width:100%}td{padding:.4em;border-top:1px solid #ddd;vertical-align:top}
 form{display:inline-block;margin:.15em}button{font:inherit;padding:.3em .8em}.note{background:#eef6ee;padding:.5em}
-small{color:#666}
+small{color:#666}.idle{background:#fff4d6;padding:.5em}
 </style></head><body>
 <h1>Netwatch</h1>
 $($Note ? "<p class=note>$(& $h $Note)</p>" : '')
 <p>Level <b>$(& $h $status.level)</b>$(& $h $until)<br>
 Today: $(& $h $status.used) min used, $(& $h $left) left. The child is $(& $h $status.session).<br>
 <small>Checked $(& $h ($status.at ? ([datetime]$status.at).ToString('HH:mm:ss') : 'never')). You are $(& $h $Who).</small></p>
+$idleBlock
 <p>$($extend -join '') $(& $form '<input type=hidden name=do value=signout>' 'Sign out now')
 $(& $form '<input type=hidden name=do value=level><input type=hidden name=level value=default>' 'Back to default')</p>
 <h2>Levels</h2><table>$($levelRows -join '')</table>

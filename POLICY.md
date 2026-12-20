@@ -31,6 +31,17 @@ Everything rests on these. If one fails, the rest can be undone.
 | Task Manager, Registry Editor, cmd, PowerShell, Control Panel, Run, USB storage | casual tampering and casual installs | a child with admin rights (see the ground rules) |
 | Screen-time count | counts a minute each tick the session is active and not locked | idle time with the screen unlocked counts as use |
 
+## Idle mode and updates
+
+- **Idle mode lifts everything**, the baseline included. While it is on, the computer is as if
+  Netwatch were not installed, except that Tailscale stays connected so a parent can end it.
+  Give it an end time when you can, so it doesn't stay on by mistake.
+- **Updates run code from the repository as SYSTEM** on the child's computer. Whoever can push to
+  `main` controls every installed Netwatch. Keep the repository private, protect `main`, and give
+  the update token read access to that one repository and nothing else. A version that doesn't
+  load is rejected, but a version that loads and is wrong is not caught. The version it replaced
+  is kept in `state/update/previous`.
+
 ## Rules for changes to Netwatch
 
 - **Fail closed.** Anything that cannot be read or decided means less access, not more: a broken

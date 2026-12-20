@@ -9,6 +9,7 @@
 #   server.port        (2590)
 #   parents.devices    tailnet device names that may use the control page
 #   parents.logins     tailnet logins that may use it, from any of their devices
+#   update             where and how often Netwatch updates itself (lib/Update.ps1)
 #
 # A parent device or login must be named: with neither, the control page lets nobody in.
 
@@ -19,6 +20,7 @@ $NetwatchDefaults = @{
     warnMinutes  = @(5, 1)
     server       = @{ address = ''; port = 2590 }
     parents      = @{ devices = @(); logins = @() }
+    update       = @{ enabled = $true; repo = 'gamma2653/Netwatch'; branch = 'main'; token = ''; everyMinutes = 15 }
 }
 
 function Merge-NetwatchTable($Base, $Over) {
